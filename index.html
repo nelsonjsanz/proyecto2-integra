@@ -15,6 +15,62 @@
         window.MathfieldElement.fontsDirectory = "./js/lib/fonts/";
         window.MathfieldElement.soundsDirectory = null;
     </script>
+    <style>
+        .header-popover {
+            position: fixed;
+            top: 62px;
+            left: 16px;
+            z-index: 999;
+            width: 230px;
+            background: #ffffff;
+            color: #1f2937;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            padding: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
+        }
+
+        .header-popover-right {
+            left: auto;
+            right: 16px;
+        }
+
+        .popover-title {
+            font-weight: 700;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .popover-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 7px 10px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .popover-btn:hover {
+            background: #e5e7eb;
+        }
+
+        .popover-sep {
+            border: 0;
+            border-top: 1px solid #e5e7eb;
+            margin: 8px 0;
+        }
+
+        .popover-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            margin-bottom: 6px;
+        }
+    </style>
 </head>
 
 <body>
@@ -31,14 +87,15 @@
             </div>
         </div>
     </template>
+
     <header class="app-header">
         <div class="header-left">
-            <button class="menu-icon" aria-label="Menú">
+            <button type="button" class="menu-icon" aria-label="Menú">
                 <span></span><span></span><span></span>
             </button>
             <span class="app-title">Plataforma Interactiva</span>
         </div>
-        <div class="user-badge">
+        <div class="user-badge" role="button" tabindex="0" aria-label="Información del estudiante">
             <span>Estudiante 001</span>
             <div class="avatar">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -48,6 +105,23 @@
             </div>
         </div>
     </header>
+
+    <div id="menu-drawer" class="header-popover" hidden>
+        <div class="popover-title">Navegación rápida</div>
+        <button type="button" class="popover-btn" data-ir-nivel="1">Ir a Nivel 1</button>
+        <button type="button" class="popover-btn" data-ir-nivel="2">Ir a Nivel 2</button>
+        <button type="button" class="popover-btn" data-ir-nivel="3">Ir a Nivel 3</button>
+        <hr class="popover-sep">
+        <button type="button" class="popover-btn" id="btn-reiniciar-nivel">Reiniciar nivel activo</button>
+    </div>
+
+    <div id="user-popover" class="header-popover header-popover-right" hidden>
+        <div class="popover-title">Estudiante 001</div>
+        <div class="popover-row"><span>Nivel activo:</span> <strong id="popover-nivel">Nivel 1</strong></div>
+        <div class="popover-row"><span>Avance del nivel:</span> <strong id="popover-avance">0%</strong></div>
+        <div class="popover-row"><span>Pasos validados:</span> <strong id="popover-pasos">0 / 0</strong></div>
+    </div>
+
     <section>
         <div class="card">
             <h2 class="section-title">Ejercicio de integración</h2>
