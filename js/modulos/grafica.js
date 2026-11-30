@@ -212,12 +212,12 @@ function actualizarBannerInfo(mensaje, color = "#334155") {
 /**
  * Inicializa la tarjeta gráfica, configura el listener responsive y dibuja el ejercicio.
  */
-export function iniciar(ejercicioOApp) {
+export function iniciar(ejercicioOApp, nivel) {
     inyectarEstilosResponsive();
 
     let contenedor = document.getElementById("box");
     if (!contenedor) {
-        const mainContent = document.querySelector(".main-content") || document.body;
+        const mainContent = document.querySelector(`.nivel_main_${nivel}`) || document.body;
         const tarjetaGrafica = document.createElement("div");
         tarjetaGrafica.className = "card";
         tarjetaGrafica.innerHTML = `

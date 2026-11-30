@@ -1,46 +1,13 @@
-import { Banco } from "./modulos/banco.js";
-import { numeroAleatorio } from "./modulos/funciones.js";
+import { ejercicioAleatorio, configurarTecladoVirtual } from "./modulos/funciones.js";
 import { evaluar } from "./modulos/correccion.js";
 import { iniciar as iniciarGrafica, mostrarRespuesta } from "./modulos/grafica.js";
-
-function configurarTecladoVirtual() {
-    if (!window.mathVirtualKeyboard) return;
-
-    window.mathVirtualKeyboard.layouts = [
-        {
-            label: "Números",
-            tooltip: "Números y operaciones",
-            rows: [
-                ["1", "2", "3", "4", "5", { latex: "\\leftarrow", command: ["performWithFeedback", "moveToPreviousChar"] }, { latex: "\\rightarrow", command: ["performWithFeedback", "moveToNextChar"] }],
-                ["6", "7", "8", "9", "0", "\\frac{#@}{#?}", { latex: "\\backslash\\text{del}", command: ["performWithFeedback", "deleteBackward"] }],
-                ["-", "+", "\\cdot", "/", ".", "(", ")"]
-            ]
-        },
-        {
-            label: "Variables y Potencias",
-            tooltip: "Variables, exponentes e infinito",
-            rows: [
-                ["x", "x^2", "x^3", "x^{#?}", "#@^2", "#@^{#?}"],
-                ["\\sin(x)", "\\cos(x)", "e^x", "\\pi", "\\infty", { latex: "\\backslash\\text{del}", command: ["performWithFeedback", "deleteBackward"] }]
-            ]
-        },
-        {
-            label: "Agrupaciones",
-            tooltip: "Fracciones y paréntesis",
-            rows: [
-                ["(", ")", "[#?]", "\\frac{#@}{#?}", "\\sqrt{#0}"],
-                ["0", "1", "2", "3", "4", "5", "\\infty"]
-            ]
-        }
-    ];
-}
 
 configurarTecladoVirtual();
 
 const formulario = document.querySelector("#formulario");
-let rand = numeroAleatorio(1, Banco.length);
-let caso_estudio = document.getElementById("caso_estudio");
-let math_integral = Banco[rand - 1];
+let nivel = 1;
+let math_integral = ejercicioAleatorio(nivel);
+let caso_estudio = document.getElementById(`caso_estudio_${nivel}`);
 
 math_integral.casos.forEach((element, y) => {
     let mfe = new MathfieldElement();
@@ -66,7 +33,7 @@ math_integral.casos.forEach((element, y) => {
     caso_estudio.appendChild(clonedFormulario);
 });
 
-iniciarGrafica(math_integral);
+iniciarGrafica(math_integral, nivel);
 
 document.querySelectorAll(".btn-validar").forEach(function (boton) {
     boton.addEventListener("click", function () {
@@ -83,5 +50,21 @@ document.querySelectorAll(".btn-validar").forEach(function (boton) {
         }
         mostrarRespuesta(math_integral, resp, evaluacion);
         console.log(evaluacion);
+    });
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+    const headers = document.querySelectorAll(".card-niveles .card-header");
+
+    headers.forEach(header => {
+        header.addEventListener("click", () => {
+            const cardNivel = header.closest(".card-niveles");
+
+            document.querySelectorAll(".card-niveles").forEach(card => {
+                if (card !== cardNivel) card.classList.remove("active");
+            });
+
+            cardNivel.classList.toggle("active");
+        });
     });
 });
