@@ -59,7 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
     headers.forEach(header => {
         header.addEventListener("click", () => {
             const cardNivel = header.closest(".card-niveles");
-            
+
             document.querySelectorAll(".card-niveles").forEach(card => {
                 if (card !== cardNivel) card.classList.remove("active");
             });

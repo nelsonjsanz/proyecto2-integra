@@ -207,7 +207,7 @@ function actualizarBannerInfo(mensaje, color = "#334155") {
         info.style.color = color;
         info.innerHTML = mensaje;
     }
-} 
+}
 
 /**
  * Inicializa la tarjeta gráfica, configura el listener responsive y dibuja el ejercicio.
@@ -419,60 +419,4 @@ export function mostrarRespuesta(appOEjercicio, respuestaEstudiante, resultadoOb
     board.suspendUpdate();
 
     const curvaOculta = board.create("functiongraph", [fn], { visible: false });
-    const integralSombreada = board.create("integral", [[a, b], curvaOculta], {
-        color: colorArea,
-        fillOpacity: 0.35,
-        withLabel: false,
-        fixed: true,
-        curveLeft: { visible: true, size: 3, strokeColor: colorArea, fillColor: colorArea, withLabel: false, fixed: true },
-        curveRight: { visible: true, size: 3, strokeColor: colorArea, fillColor: colorArea, withLabel: false, fixed: true },
-        baseLeft: { visible: false, withLabel: false, fixed: true },
-        baseRight: { visible: false, withLabel: false, fixed: true }
-    });
-
-    objetosDinamicos.push(curvaOculta, integralSombreada);
-
-    const valorEst = extraerNumeroEstudiante(respuestaEstudiante);
-    if (!aprobado && Number.isFinite(valorEst) && !esImpropia && (b - a) > 0) {
-        const alturaMediaEst = valorEst / (b - a);
-        const rectanguloComparativo = board.create("polygon", [
-            [a, 0],
-            [b, 0],
-            [b, alturaMediaEst],
-            [a, alturaMediaEst]
-        ], {
-            fillColor: "#6366f1",
-            fillOpacity: 0.22,
-            borders: { strokeColor: "#4f46e5", dash: 2, strokeWidth: 2 },
-            vertices: { visible: false },
-            withLabel: false
-        });
-        objetosDinamicos.push(rectanguloComparativo);
-    }
-
-    board.unsuspendUpdate();
-
-    if (aprobado) {
-        const textoValor = esImpropia ? "∞" : Number(valorReal.toFixed(2));
-        actualizarBannerInfo(
-            `¡Correcto! El área sombreada en verde en [${a}, ${Number(b.toFixed(2))}] representa la integral definida con valor exacto = ${textoValor}.`,
-            "#15803d"
-        );
-    } else {
-        actualizarBannerInfo(
-            `Respuesta incorrecta en este paso. Se sombrea en rojo el área en [${a}, ${Number(b.toFixed(2))}] para que verifiques tu cálculo.`,
-            "#b91c1c"
-        );
-    }
-}
-
-function extraerNumeroEstudiante(str) {
-    if (!str || typeof str !== "string") return NaN;
-    const matchIgual = str.split("=").pop() || str;
-    const matchFrac = matchIgual.match(/\\frac\{(-?\d+(?:\.\d+)?)\}\{(-?\d+(?:\.\d+)?)\}/);
-    if (matchFrac) {
-        return parseFloat(matchFrac[1]) / parseFloat(matchFrac[2]);
-    }
-    const limpio = matchIgual.replace(/[^0-9.-]/g, "");
-    return parseFloat(limpio);
-}
+    const integralSombreada = board.create
