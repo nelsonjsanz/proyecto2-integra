@@ -1,8 +1,13 @@
 import { Banco } from "./banco.js";
 
 export function ejercicioAleatorio(nivel) {
-    let n = Math.floor(Math.random() * (Banco.length - 1)) + 1;
-    return Banco[n-1].nivel == nivel ? Banco[n-1] : ejercicioAleatorio(nivel);
+    const candidatos = Banco.filter(item => item.nivel == nivel);
+    if (candidatos.length === 0) {
+        console.warn(`No hay ejercicios en Banco para el nivel ${nivel}`);
+        return Banco[0] ?? null;
+    }
+    const indice = Math.floor(Math.random() * candidatos.length);
+    return candidatos[indice];
 }
 
 export function configurarTecladoVirtual() {

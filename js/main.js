@@ -84,7 +84,7 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
     mathIntegral.casos.forEach((element, y) => {
         const mfe = new MathfieldElement();
         mfe.value = element;
-        mfe.readOnly = true;
+        mfe.readOnly = y === 0;
         mfe.mathVirtualKeyboardPolicy = "auto";
 
         mfe.addEventListener("focusin", () => {
@@ -108,9 +108,9 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
             btnValidar.hidden = true;
         } else {
             btnValidar.addEventListener("click", function () {
-                const contenedorPaso = this.parentElement.parentElement;
-                const resp = contenedorPaso.children[1].children[0].value;
-                const evaluacion = evaluar(resp, mathIntegral);
+                const contenedorPaso = this.closest(".pasos") || this.parentElement.parentElement;
+                const textoLaTeX = mfe.value;
+                const evaluacion = evaluar(textoLaTeX, mathIntegral);
 
                 if (evaluacion.aprobado) {
                     contenedorPaso.style.borderColor = "#28a745";
@@ -127,10 +127,11 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
                 actualizarIndicadoresProgreso(nivel);
 
                 if (esUltimoPaso) {
-                    mostrarRespuesta(mathIntegral, resp, evaluacion);
+                    mostrarRespuesta(mathIntegral, textoLaTeX, evaluacion);
                 }
 
-                console.log(evaluacion);
+                console.log("LaTeX enviado a evaluar:", textoLaTeX);
+                console.log("Resultado evaluación:", evaluacion);
             });
         }
 
