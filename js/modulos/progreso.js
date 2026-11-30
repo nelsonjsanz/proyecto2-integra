@@ -231,7 +231,7 @@ export function avanzarEjercicio() {
   if (estadoProgreso.ejercicioActual < estadoProgreso.totalEjercicios) {
     estadoProgreso.ejercicioActual += 1;
     prepararNuevoEjercicio();
-    return false; 
+    return false;
   }
   return true;
 }
