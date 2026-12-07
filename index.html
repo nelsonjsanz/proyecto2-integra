@@ -4,7 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ejercicio 4 - Graficador Integrado</title>
+    <title>Plataforma Interactiva — Cálculo Integral</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="js/lib/jsxgraph.css">
     <link rel="stylesheet" href="css/styles.css">
     <script src="js/lib/mathlive.min.js"></script>
@@ -15,165 +18,330 @@
         window.MathfieldElement.fontsDirectory = "./js/lib/fonts/";
         window.MathfieldElement.soundsDirectory = null;
     </script>
-    <style>
-        .header-popover {
-            position: fixed;
-            top: 62px;
-            left: 16px;
-            z-index: 999;
-            width: 230px;
-            background: #ffffff;
-            color: #1f2937;
-            border: 1px solid #d1d5db;
-            border-radius: 10px;
-            padding: 12px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.14);
-        }
-
-        .header-popover-right {
-            left: auto;
-            right: 16px;
-        }
-
-        .popover-title {
-            font-weight: 700;
-            margin-bottom: 8px;
-            font-size: 0.95rem;
-        }
-
-        .popover-btn {
-            display: block;
-            width: 100%;
-            text-align: left;
-            background: #f3f4f6;
-            border: 1px solid #e5e7eb;
-            border-radius: 6px;
-            padding: 7px 10px;
-            margin-bottom: 6px;
-            cursor: pointer;
-            font-size: 0.9rem;
-        }
-
-        .popover-btn:hover {
-            background: #e5e7eb;
-        }
-
-        .popover-sep {
-            border: 0;
-            border-top: 1px solid #e5e7eb;
-            margin: 8px 0;
-        }
-
-        .popover-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.88rem;
-            margin-bottom: 6px;
-        }
-    </style>
 </head>
 
 <body>
+    <!-- Plantilla para cada paso interactivo -->
     <template id="formulario">
-        <div class="input-row ajuste">
-            <div>
-                <span id="guia"></span>
-                <div id="formula_guia"></div>
+        <article class="step-card is-pending">
+            <div class="step-card-header">
+                <div class="step-title-group">
+                    <span class="step-icon" aria-hidden="true"></span>
+                    <h2 class="step-title" id="label">Paso 1</h2>
+                    <span class="step-status-pill">Pendiente</span>
+                </div>
+                <div class="formula-capsule" id="formula_guia" hidden></div>
             </div>
-            <div style="border-radius: 10px; padding: 5px;" class="pasos">
-                <div><span class="prefix-label" id="label"></span></div>
+
+            <p class="step-guide" id="guia"></p>
+
+            <div class="pasos">
                 <div class="math-field-wrapper" id="formula"></div>
-                <div><input type="button" class="btn-validar" value="Validar"></div>
+                <button type="button" class="btn-validar">Validar</button>
             </div>
-        </div>
+
+            <p class="step-feedback" hidden></p>
+        </article>
     </template>
 
+    <!-- Barra superior de acento cobalto -->
+    <div class="top-accent-bar"></div>
+
+    <!-- Cabecera fija de navegación -->
     <header class="app-header">
-        <div class="header-left">
-            <button type="button" class="menu-icon" aria-label="Menú">
-                <span></span><span></span><span></span>
-            </button>
-            <span class="app-title">Plataforma Interactiva</span>
-        </div>
-        <div class="user-badge" role="button" tabindex="0" aria-label="Información del estudiante">
-            <span>Estudiante 001</span>
-            <div class="avatar">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                    <path
-                        d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                </svg>
+        <div class="header-inner">
+            <!-- Izquierda: Menú hamburguesa + Marca -->
+            <div class="header-left">
+                <button id="sidebar-toggle-btn" type="button" class="icon-btn menu-icon" aria-expanded="false" aria-label="Abrir menú de navegación rápida">
+                    <svg class="icon-menu-closed" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                    <svg class="icon-menu-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" hidden>
+                        <line x1="3" y1="6" x2="15" y2="6"></line>
+                        <line x1="3" y1="12" x2="13" y2="12"></line>
+                        <line x1="3" y1="18" x2="15" y2="18"></line>
+                        <polyline points="18 8 22 12 18 16"></polyline>
+                    </svg>
+                </button>
+                <div class="brand-group">
+                    <div class="brand-logo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 4H7l7 8-7 8h11"></path>
+                        </svg>
+                    </div>
+                    <span class="app-title">Plataforma Interactiva</span>
+                </div>
+            </div>
+
+            <!-- Centro: Selector de 3 niveles (Desktop) -->
+            <nav class="level-switcher" aria-label="Niveles de dificultad">
+                <button type="button" class="level-chip is-active" data-nivel-btn="1" aria-pressed="true">
+                    <span>Nivel 1: Polinomios</span>
+                    <span class="level-chip-pct" data-nivel-pct="1">Avance: 0%</span>
+                </button>
+                <button type="button" class="level-chip" data-nivel-btn="2" aria-pressed="false">
+                    <span>Nivel 2: Trigonométricas</span>
+                    <span class="level-chip-pct" data-nivel-pct="2">0%</span>
+                </button>
+                <button type="button" class="level-chip" data-nivel-btn="3" aria-pressed="false">
+                    <span>Nivel 3: Exponenciales</span>
+                    <span class="level-chip-pct" data-nivel-pct="3">0%</span>
+                </button>
+            </nav>
+
+            <!-- Derecha: Badge de usuario clickeable -->
+            <div class="header-right">
+                <button id="profile-toggle-btn" type="button" class="user-badge" aria-expanded="false" aria-label="Ver progreso de Estudiante 001">
+                    <img src="assets/avatar_estudiante_001.jpg" alt="Avatar de Estudiante 001" class="user-avatar">
+                    <span class="user-name">Estudiante 001</span>
+                    <svg class="user-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Dropdown de perfil y progreso del estudiante -->
+            <div id="user-popover" class="profile-dropdown" role="dialog" aria-label="Progreso de Estudiante 001" hidden>
+                <div class="profile-dropdown-header">
+                    <img src="assets/avatar_estudiante_001.jpg" alt="Avatar de Estudiante 001" class="profile-dropdown-avatar">
+                    <div class="profile-dropdown-meta">
+                        <span class="profile-dropdown-name">Estudiante 001</span>
+                        <span class="profile-dropdown-sub">Cálculo Integral · Sesión activa</span>
+                    </div>
+                </div>
+
+                <div class="profile-dropdown-body">
+                    <div class="popover-row">
+                        <span class="popover-label">Nivel activo</span>
+                        <span id="popover-nivel" class="popover-pill">Nivel 1: Polinomios</span>
+                    </div>
+
+                    <div class="popover-progress-block">
+                        <div class="popover-row">
+                            <span class="popover-label">Avance del nivel</span>
+                            <strong id="popover-avance" class="popover-pct">0%</strong>
+                        </div>
+                        <div class="progress-track">
+                            <div id="popover-bar-fill" class="progress-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <div class="popover-row">
+                        <span class="popover-label">Pasos validados</span>
+                        <span class="popover-steps-ok">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                            </svg>
+                            <strong id="popover-pasos">0 / 5</strong>
+                        </span>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
 
-    <div id="menu-drawer" class="header-popover" hidden>
-        <div class="popover-title">Navegación rápida</div>
-        <button type="button" class="popover-btn" data-ir-nivel="1">Ir a Nivel 1</button>
-        <button type="button" class="popover-btn" data-ir-nivel="2">Ir a Nivel 2</button>
-        <button type="button" class="popover-btn" data-ir-nivel="3">Ir a Nivel 3</button>
-        <hr class="popover-sep">
-        <button type="button" class="popover-btn" id="btn-reiniciar-nivel">Reiniciar nivel activo</button>
-    </div>
+    <!-- Backdrop para el menú lateral -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
-    <div id="user-popover" class="header-popover header-popover-right" hidden>
-        <div class="popover-title">Estudiante 001</div>
-        <div class="popover-row"><span>Nivel activo:</span> <strong id="popover-nivel">Nivel 1</strong></div>
-        <div class="popover-row"><span>Avance del nivel:</span> <strong id="popover-avance">0%</strong></div>
-        <div class="popover-row"><span>Pasos validados:</span> <strong id="popover-pasos">0 / 0</strong></div>
-    </div>
-
-    <section>
-        <div class="card">
-            <h2 class="section-title">Ejercicio de integración</h2>
-            <div class="card-menu">
-                <div class="card-niveles" data-nivel="1">
-                    <div class="card-header">
-                        <span>Nivel 1</span>
-                        <span class="avance">Avance: 0%</span>
-                    </div>
-                    <div class="card-body">
-                        <main class="main-content nivel_main_1">
-                            <div class="card">
-                                <h2 class="section-title">Ejercicio a resolver</h2>
-                                <div id="caso_estudio_1" class="container">
-                                </div>
-                            </div>
-                        </main>
-                    </div>
-                </div>
-                <div class="card-niveles" data-nivel="2">
-                    <div class="card-header">
-                        <span>Nivel 2</span>
-                        <span class="avance">Avance: 0%</span>
-                    </div>
-                    <div class="card-body">
-                        <main class="main-content nivel_main_2">
-                            <div class="card">
-                                <h2 class="section-title">Ejercicio a resolver</h2>
-                                <div id="caso_estudio_2" class="container">
-                                </div>
-                            </div>
-                        </main>
-                    </div>
-                </div>
-                <div class="card-niveles" data-nivel="3">
-                    <div class="card-header">
-                        <span>Nivel 3</span>
-                        <span class="avance">Avance: 0%</span>
-                    </div>
-                    <div class="card-body">
-                        <main class="main-content nivel_main_3">
-                            <div class="card">
-                                <h2 class="section-title">Ejercicio a resolver</h2>
-                                <div id="caso_estudio_3" class="container">
-                                </div>
-                            </div>
-                        </main>
-                    </div>
-                </div>
+    <!-- Menú lateral de navegación rápida -->
+    <aside id="menu-drawer" class="nav-sidebar" aria-label="Menú lateral de navegación rápida" hidden>
+        <div class="sidebar-top">
+            <div class="sidebar-header">
+                <span class="sidebar-title">Navegación rápida</span>
+                <button id="sidebar-close-btn" type="button" class="icon-btn icon-btn-sm" aria-label="Cerrar menú lateral">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
+
+            <nav class="sidebar-levels" aria-label="Selector de niveles">
+                <button type="button" class="sidebar-level-card is-active" data-ir-nivel="1">
+                    <div class="sidebar-level-row">
+                        <span class="sidebar-level-name">Nivel 1: Polinomios</span>
+                        <span class="sidebar-level-pct" data-sidebar-pct="1">0%</span>
+                    </div>
+                    <div class="progress-track progress-track-sm">
+                        <div class="progress-fill" data-sidebar-bar="1" style="width: 0%;"></div>
+                    </div>
+                </button>
+
+                <button type="button" class="sidebar-level-card" data-ir-nivel="2">
+                    <div class="sidebar-level-row">
+                        <span class="sidebar-level-name">Nivel 2: Trigonométricas</span>
+                        <span class="sidebar-level-pct" data-sidebar-pct="2">0%</span>
+                    </div>
+                    <div class="progress-track progress-track-sm">
+                        <div class="progress-fill" data-sidebar-bar="2" style="width: 0%;"></div>
+                    </div>
+                </button>
+
+                <button type="button" class="sidebar-level-card" data-ir-nivel="3">
+                    <div class="sidebar-level-row">
+                        <span class="sidebar-level-name">Nivel 3: Exponenciales</span>
+                        <span class="sidebar-level-pct" data-sidebar-pct="3">0%</span>
+                    </div>
+                    <div class="progress-track progress-track-sm">
+                        <div class="progress-fill" data-sidebar-bar="3" style="width: 0%;"></div>
+                    </div>
+                </button>
+            </nav>
         </div>
-    </section>
+
+        <div class="sidebar-footer">
+            <button type="button" id="btn-reiniciar-nivel" class="btn-reset-level">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <polyline points="21 3 21 9 15 9"></polyline>
+                </svg>
+                <span>Reiniciar nivel activo</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Espacio de trabajo principal en 2 columnas -->
+    <main class="workspace">
+        <!-- Selector móvil de niveles -->
+        <div class="mobile-level-switcher" aria-label="Niveles de dificultad móvil">
+            <button type="button" class="mobile-level-btn is-active" data-nivel-btn="1">
+                <span>Nivel 1</span>
+                <span class="mobile-level-pct" data-mobile-pct="1">0%</span>
+            </button>
+            <button type="button" class="mobile-level-btn" data-nivel-btn="2">
+                <span>Nivel 2</span>
+                <span class="mobile-level-pct" data-mobile-pct="2">0%</span>
+            </button>
+            <button type="button" class="mobile-level-btn" data-nivel-btn="3">
+                <span>Nivel 3</span>
+                <span class="mobile-level-pct" data-mobile-pct="3">0%</span>
+            </button>
+        </div>
+
+        <div class="workspace-grid">
+            <!-- COLUMNA IZQUIERDA: Ejercicio a resolver -->
+            <section class="col-exercise" aria-labelledby="exercise-heading">
+                <div class="section-header-row">
+                    <h1 id="exercise-heading" class="section-headline">Ejercicio a resolver</h1>
+                    <span id="badge-pasos-aprobados" class="section-status-pill">Resolución paso a paso · 0 / 5 aprobados</span>
+                </div>
+
+                <!-- Tarjeta de enunciado (solo lectura) -->
+                <article class="statement-card">
+                    <div class="statement-text">
+                        <span class="statement-eyebrow">Integral:</span>
+                        <p id="enunciado-desc" class="statement-desc">Evalúa la integral definida paso a paso.</p>
+                    </div>
+                    <div id="enunciado-formula" class="statement-math-box"></div>
+                </article>
+
+                <!-- Contenedor dinámico de pasos interactivos -->
+                <div id="caso_estudio" class="steps-list"></div>
+
+                <!-- Banner de nivel completado -->
+                <div id="nivel-completado-banner" class="completion-banner" hidden>
+                    <div class="completion-info">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                        </svg>
+                        <div>
+                            <p id="completion-title" class="completion-title">¡Nivel completado!</p>
+                            <p id="completion-sub" class="completion-sub">Todos los pasos han sido validados correctamente.</p>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-siguiente-nivel" class="btn-next-level">
+                        <span id="btn-siguiente-texto">Siguiente nivel</span>
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA: Gráfica Interactiva (Laboratorio Visual) -->
+            <section class="col-graph" aria-labelledby="graph-heading">
+                <article class="graph-card">
+                    <div class="graph-card-header">
+                        <div>
+                            <h2 id="graph-heading" class="section-headline">Gráfica Interactiva</h2>
+                            <p id="graph-subtitle" class="graph-subtitle">Laboratorio visual</p>
+                        </div>
+                        <button id="btn-pista-riemann" type="button" class="btn-pista-riemann" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                                <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/>
+                            </svg>
+                            <span>Pista: Rectángulos de Riemann</span>
+                        </button>
+                    </div>
+
+                    <!-- Banner informativo dinámico -->
+                    <div id="info-grafica-wrap" class="graph-info-banner">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="16" x2="12" y2="12"></line>
+                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                        </svg>
+                        <p id="info-grafica" class="graph-info-text"></p>
+                    </div>
+
+                    <!-- Contenedor del plano JSXGraph -->
+                    <div class="graph-canvas-wrap">
+                        <!-- Etiqueta flotante de aproximación Riemann -->
+                        <div id="riemann-floating-badge" class="riemann-floating-badge" hidden>
+                            <span class="riemann-dot"></span>
+                            <span id="riemann-readout">Aproximación Riemann (n = 6): <strong>0.00</strong></span>
+                        </div>
+
+                        <!-- Controles sutiles de zoom y enfoque -->
+                        <div class="graph-zoom-controls" aria-label="Controles de gráfica">
+                            <button id="zoom-in-btn" type="button" class="zoom-btn" aria-label="Acercar gráfica" title="Acercar">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                    <circle cx="11" cy="11" r="7"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    <line x1="11" y1="8" x2="11" y2="14"></line>
+                                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                                </svg>
+                            </button>
+                            <button id="zoom-out-btn" type="button" class="zoom-btn" aria-label="Alejar gráfica" title="Alejar">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                                    <circle cx="11" cy="11" r="7"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                    <line x1="8" y1="11" x2="14" y2="11"></line>
+                                </svg>
+                            </button>
+                            <button id="zoom-reset-btn" type="button" class="zoom-btn" aria-label="Restablecer vista del plano" title="Restablecer vista">
+                                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                    <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+                                    <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+                                    <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+                                    <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div id="box" class="jxgbox"></div>
+                    </div>
+
+                    <!-- Control deslizador interactivo para Sumas de Riemann -->
+                    <div id="riemann-slider-panel" class="riemann-slider-panel" hidden>
+                        <div class="riemann-slider-header">
+                            <label for="riemann-slider" class="riemann-slider-label">Número de rectángulos (n)</label>
+                            <span id="n-badge" class="n-badge">n = 6</span>
+                        </div>
+                        <div class="riemann-slider-track">
+                            <span class="slider-bound">1</span>
+                            <input id="riemann-slider" type="range" min="1" max="40" value="6" class="cobalt-slider">
+                            <span class="slider-bound">40</span>
+                        </div>
+                    </div>
+                </article>
+            </section>
+        </div>
+    </main>
 
     <script type="module" src="./js/main.js"></script>
 </body>

@@ -3,101 +3,28 @@
 let board = null;
 let objetosDinamicos = [];
 let pistaActiva = false;
+let nRectangulos = 12;
+let sumaRiemannActual = null;
+let listenersInicializados = false;
 
 let estadoActual = {
-    fn: (x) => x * x,
+    fn: (x) => x * x + 2,
     a: 0,
     b: 3,
     esImpropia: false,
-    formulaTexto: "x^2",
-    valorReal: 0
+    formulaTexto: "x^2 + 2",
+    valorReal: 15
 };
 
 /**
- * Inyecta estilos responsive encapsulados para el tablero JSXGraph y las tarjetas
- * garantizando compatibilidad desde móviles (360px) hasta escritorio sin tocar styles.css.
- */
-function inyectarEstilosResponsive() {
-    if (document.getElementById("estilos-modulo-grafica")) return;
-
-    const style = document.createElement("style");
-    style.id = "estilos-modulo-grafica";
-    style.textContent = `
-        .main-content {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-            align-items: flex-start;
-            justify-content: center;
-        }
-        .main-content > .card {
-            flex: 1 1 420px;
-            max-width: 100%;
-            box-sizing: border-box;
-            overflow-x: hidden;
-        }
-        .pasos, .math-field-wrapper {
-            max-width: 100%;
-            overflow-x: auto;
-        }
-        .grafica-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 12px;
-        }
-        .btn-pista-riemann {
-            background-color: #ff3b00;
-            color: #ffffff;
-            border: none;
-            border-radius: 20px;
-            padding: 8px 18px;
-            font-weight: 600;
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: opacity 0.2s ease, transform 0.1s ease;
-        }
-        .btn-pista-riemann:hover {
-            opacity: 0.9;
-        }
-        .btn-pista-riemann:active {
-            transform: scale(0.98);
-        }
-        #box.jxgbox {
-            width: 100%;
-            height: 400px;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            box-sizing: border-box;
-        }
-        @media (max-width: 600px) {
-            .main-content > .card {
-                flex: 1 1 100%;
-                padding: 12px;
-            }
-            #box.jxgbox {
-                height: 300px;
-            }
-            .btn-pista-riemann {
-                width: 100%;
-                text-align: center;
-            }
-        }
-    `;
-    document.head.appendChild(style);
-}
-
-/**
- * Extrae los límites a, b y la función f(x) a partir del objeto del Banco de Kleiver.
+ * Extrae los límites a, b y la función f(x) a partir del objeto del Banco.
  */
 export function extraerDatosIntegral(ejercicio) {
     if (!ejercicio) return estadoActual;
 
     if (Array.isArray(ejercicio.casos) && ejercicio.casos.length > 0) {
         const latex = ejercicio.casos[0];
-        const matchLimites = latex.match(/\\int_\{?([0-9.-]+)\}?\^\{?(\\infty|\\pi|[0-9.-]+)\}?/);
+        const matchLimites = latex.match(/\\int_\{?([0-9.-]+)\}?\^\{?([^}]+)\}?/);
 
         let a = 0;
         let b = 3;
@@ -111,6 +38,8 @@ export function extraerDatosIntegral(ejercicio) {
             if (limSup.includes("infty")) {
                 esImpropia = true;
                 b = a + 4;
+            } else if (limSup.includes("\\pi/2") || limSup.includes("pi/2")) {
+                b = Math.PI / 2;
             } else if (limSup.includes("pi")) {
                 b = Math.PI;
             } else {
@@ -122,14 +51,22 @@ export function extraerDatosIntegral(ejercicio) {
         const matchFn = latex.match(/\\left\((.+?)\\right\)/);
         const exprInterior = matchFn ? matchFn[1] : "x^2";
         const fn = crearFuncionEvaluadora(exprInterior);
-        const valorRes = ejercicio.resultados?.answer20?.valorCorrecto || "";
+
+        // Obtiene el valor esperado del último resultado definido en el ejercicio
+        let valorRes = "";
+        if (ejercicio.resultados) {
+            const claves = Object.keys(ejercicio.resultados);
+            if (claves.length > 0) {
+                valorRes = ejercicio.resultados[claves[claves.length - 1]]?.valorCorrecto || "";
+            }
+        }
 
         return {
             fn,
             a,
             b,
             esImpropia,
-            formulaTexto: exprInterior,
+            formulaTexto: limpiarTextoFormula(exprInterior),
             valorReal: parsearValorResultado(valorRes, fn, a, b, esImpropia)
         };
     }
@@ -144,16 +81,27 @@ export function extraerDatosIntegral(ejercicio) {
         a,
         b,
         esImpropia: false,
-        formulaTexto: expr,
+        formulaTexto: limpiarTextoFormula(expr),
         valorReal: parseFloat(ejercicio.solucion) || calcularIntegralNumerica(fn, a, b)
     };
+}
+
+function limpiarTextoFormula(expr) {
+    return String(expr || "x^2")
+        .replace(/\\sin/g, "sin")
+        .replace(/\\cos/g, "cos")
+        .replace(/\\tan/g, "tan")
+        .replace(/\\left|\\right/g, "")
+        .replace(/\+/g, " + ")
+        .replace(/\s+/g, " ")
+        .trim();
 }
 
 /**
  * Convierte la expresión LaTeX en una función evaluable de JavaScript.
  */
 function crearFuncionEvaluadora(latexStr) {
-    let limpia = latexStr
+    const limpia = latexStr
         .replace(/\\mathrm\{d\}x/g, "")
         .replace(/\\left|\\right/g, "")
         .replace(/\\sin|\bsin\b|\bsen\b/g, "Math.sin")
@@ -185,10 +133,12 @@ function calcularIntegralNumerica(fn, a, b, n = 200) {
 
 function parsearValorResultado(str, fn, a, b, esImpropia) {
     if (esImpropia || str.includes("infty")) return Infinity;
-    const matchFrac = str.match(/\\frac\{(\d+)\}\{(\d+)\}/);
+    if (/^\s*-?\d+(?:\.\d+)?\s*$/.test(str)) {
+        return parseFloat(str);
+    }
+    const matchFrac = str.match(/^\\frac\{(-?\d+(?:\.\d+)?)\}\{(-?\d+(?:\.\d+)?)\}$/);
     if (matchFrac) return parseFloat(matchFrac[1]) / parseFloat(matchFrac[2]);
-    const num = parseFloat(str);
-    return Number.isFinite(num) ? num : calcularIntegralNumerica(fn, a, b);
+    return calcularIntegralNumerica(fn, a, b);
 }
 
 function limpiarObjetosDinamicos() {
@@ -198,54 +148,112 @@ function limpiarObjetosDinamicos() {
         const obj = objetosDinamicos.pop();
         board.removeObject(obj);
     }
+    sumaRiemannActual = null;
     board.unsuspendUpdate();
 }
 
-function actualizarBannerInfo(mensaje, color = "#334155") {
+function actualizarBannerInfo(mensaje, tipo = "info") {
     const info = document.getElementById("info-grafica");
+    const wrap = document.getElementById("info-grafica-wrap");
     if (info) {
-        info.style.color = color;
         info.innerHTML = mensaje;
+    }
+    if (wrap) {
+        wrap.classList.remove("is-success", "is-error", "is-warning");
+        if (tipo === "success") wrap.classList.add("is-success");
+        if (tipo === "error") wrap.classList.add("is-error");
+        if (tipo === "warning") wrap.classList.add("is-warning");
     }
 }
 
-/**
- * Inicializa la tarjeta gráfica, configura el listener responsive y dibuja el ejercicio.
- */
-export function iniciar(ejercicioOApp, nivel) {
-    inyectarEstilosResponsive();
+function actualizarUIRiemann(visible) {
+    const btnPista = document.getElementById("btn-pista-riemann");
+    const badge = document.getElementById("riemann-floating-badge");
+    const sliderPanel = document.getElementById("riemann-slider-panel");
 
-    let contenedor = document.getElementById("box");
-    if (!contenedor) {
-        const mainContent = document.querySelector(`.nivel_main_${nivel}`) || document.body;
-        const tarjetaGrafica = document.createElement("div");
-        tarjetaGrafica.className = "card";
-        tarjetaGrafica.innerHTML = `
-            <div class="grafica-header">
-                <h2 class="section-title" style="margin:0;">Gráfica Interactiva (JSXGraph)</h2>
-                <button id="btn-pista-riemann" type="button" class="btn-pista-riemann">Pista: Rectángulos de Riemann</button>
-            </div>
-            <div id="info-grafica" style="font-size:0.95rem; margin-bottom:10px; font-weight:500; color:#334155;"></div>
-            <div id="box" class="jxgbox"></div>
-        `;
-        mainContent.appendChild(tarjetaGrafica);
-
-        const btnPista = document.getElementById("btn-pista-riemann");
-        if (btnPista) {
-            btnPista.addEventListener("click", () => mostrarPista());
-        }
-
-        window.addEventListener("resize", () => {
-            if (board && contenedor) {
-                board.resizeContainer(contenedor.clientWidth, contenedor.clientHeight);
-            }
-        });
+    if (btnPista) {
+        btnPista.classList.toggle("is-active", visible);
+        btnPista.setAttribute("aria-pressed", String(visible));
     }
+    if (badge) badge.hidden = !visible;
+    if (sliderPanel) sliderPanel.hidden = !visible;
+}
+
+function actualizarLecturaRiemann() {
+    const nBadge = document.getElementById("n-badge");
+    const readout = document.getElementById("riemann-readout");
+    const valorAprox = sumaRiemannActual ? sumaRiemannActual.Value().toFixed(2) : "0.00";
+
+    if (nBadge) nBadge.textContent = `n = ${nRectangulos}`;
+    if (readout) {
+        readout.innerHTML = `Aproximación Riemann (n = ${nRectangulos}): <strong>${valorAprox}</strong>`;
+    }
+}
+
+function inicializarListeners() {
+    if (listenersInicializados) return;
+    listenersInicializados = true;
+
+    const btnPista = document.getElementById("btn-pista-riemann");
+    btnPista?.addEventListener("click", () => mostrarPista());
+
+    const slider = document.getElementById("riemann-slider");
+    slider?.addEventListener("input", (e) => {
+        const nuevoN = parseInt(e.target.value, 10);
+        if (!Number.isFinite(nuevoN) || nuevoN < 1) return;
+        nRectangulos = nuevoN;
+        if (board && pistaActiva) {
+            board.update();
+            actualizarLecturaRiemann();
+        }
+    });
+
+    const zoomInBtn = document.getElementById("zoom-in-btn");
+    const zoomOutBtn = document.getElementById("zoom-out-btn");
+    const zoomResetBtn = document.getElementById("zoom-reset-btn");
+
+    zoomInBtn?.addEventListener("click", () => {
+        if (board) board.zoomIn();
+    });
+
+    zoomOutBtn?.addEventListener("click", () => {
+        if (board) board.zoomOut();
+    });
+
+    zoomResetBtn?.addEventListener("click", () => {
+        if (!board) return;
+        const { fn, a, b } = estadoActual;
+        board.setBoundingBox(calcularBoundingBox(fn, a, b), false);
+    });
+
+    window.addEventListener("resize", () => {
+        const contenedor = document.getElementById("box");
+        if (board && contenedor && contenedor.clientWidth > 0) {
+            board.resizeContainer(contenedor.clientWidth, contenedor.clientHeight);
+        }
+    });
+}
+
+/**
+ * Inicializa la gráfica para el ejercicio y nivel activos.
+ */
+export function iniciar(ejercicioOApp) {
+    inicializarListeners();
 
     const ejercicio = ejercicioOApp?.ejercicio || ejercicioOApp;
     estadoActual = extraerDatosIntegral(ejercicio);
     pistaActiva = false;
+    nRectangulos = 12;
 
+    const slider = document.getElementById("riemann-slider");
+    if (slider) slider.value = String(nRectangulos);
+
+    const subtitulo = document.getElementById("graph-subtitle");
+    if (subtitulo) {
+        subtitulo.textContent = `Laboratorio visual · f(x) = ${estadoActual.formulaTexto}`;
+    }
+
+    actualizarUIRiemann(false);
     dibujarBase();
 }
 
@@ -264,14 +272,14 @@ function calcularBoundingBox(fn, a, b) {
     }
 
     const spanX = Math.max(1, b - a);
-    const margenX = Math.max(1.5, spanX * 0.4);
+    const margenX = Math.max(1.2, spanX * 0.35);
     const altoY = Math.max(4, yMax - yMin);
 
     return [
-        Math.min(-0.8, a - margenX),
-        yMax + altoY * 0.38,
+        Math.min(-0.6, a - margenX),
+        yMax + altoY * 0.35,
         b + margenX,
-        Math.min(-altoY * 0.25, yMin - altoY * 0.25)
+        Math.min(-altoY * 0.22, yMin - altoY * 0.22)
     ];
 }
 
@@ -279,6 +287,9 @@ function calcularBoundingBox(fn, a, b) {
  * Dibuja los ejes, la curva f(x) y los puntos de los límites a y b.
  */
 export function dibujarBase() {
+    const contenedor = document.getElementById("box");
+    if (!contenedor) return;
+
     const { fn, a, b, esImpropia, formulaTexto } = estadoActual;
     const bbox = calcularBoundingBox(fn, a, b);
 
@@ -286,56 +297,58 @@ export function dibujarBase() {
         JXG.JSXGraph.freeBoard(board);
     }
     objetosDinamicos = [];
+    sumaRiemannActual = null;
 
     board = JXG.JSXGraph.initBoard("box", {
         boundingbox: bbox,
         axis: true,
         showCopyright: false,
-        showNavigation: true,
+        showNavigation: false,
         pan: { enabled: true },
         zoom: { wheel: true }
     });
 
     board.create("functiongraph", [fn], {
-        strokeColor: "#2563eb",
+        strokeColor: "#0030C1",
         strokeWidth: 3,
         name: `f(x) = ${formulaTexto}`,
         withLabel: true,
-        label: { position: "urt", offset: [-85, -20], color: "#1e40af", fontSize: 13 }
+        label: { position: "urt", offset: [-95, -18], color: "#0030C1", fontSize: 13 }
     });
 
     board.create("point", [a, 0], {
         name: `a = ${a}`,
-        size: 3,
-        fillColor: "#0f172a",
-        strokeColor: "#0f172a",
+        size: 3.5,
+        fillColor: "#0030C1",
+        strokeColor: "#0030C1",
         fixed: true,
-        label: { offset: [-12, -18], color: "#0f172a", fontSize: 12 }
+        label: { offset: [-14, -18], color: "#1A1B24", fontSize: 12 }
     });
 
     board.create("point", [b, 0], {
         name: esImpropia ? "b → ∞" : `b = ${Number(b.toFixed(2))}`,
-        size: 3,
-        fillColor: "#0f172a",
-        strokeColor: "#0f172a",
+        size: 3.5,
+        fillColor: "#0030C1",
+        strokeColor: "#0030C1",
         fixed: true,
-        label: { offset: [-12, -18], color: "#0f172a", fontSize: 12 }
+        label: { offset: [-14, -18], color: "#1A1B24", fontSize: 12 }
     });
 
     if (esImpropia) {
         actualizarBannerInfo(
-            `Integral impropia en [${a}, ∞). Se muestra la región acotada hasta x = ${b}; el área crece sin límite (∞).`,
-            "#b45309"
+            `Integral impropia en <strong>[${a}, ∞)</strong>. Se muestra la región acotada hasta x = ${b}; el área crece sin límite.`,
+            "warning"
         );
     } else {
         actualizarBannerInfo(
-            `Intervalo de integración: [${a}, ${Number(b.toFixed(2))}]. Usa el botón de pista para estimar el área con rectángulos de Riemann.`
+            `Intervalo actual <strong>[${a}, ${Number(b.toFixed(2))}]</strong> · Usa el botón de pista para estimar el área con rectángulos de Riemann.`,
+            "info"
         );
     }
 }
 
 /**
- * Muestra u oculta los rectángulos de la Suma de Riemann con un slider para n.
+ * Muestra u oculta los rectángulos de la Suma de Riemann sincronizados con el slider n.
  */
 export function mostrarPista() {
     if (!board) return;
@@ -343,85 +356,66 @@ export function mostrarPista() {
 
     if (pistaActiva) {
         pistaActiva = false;
-        actualizarBannerInfo("Pista oculta. Resuelve los pasos o vuelve a activar los rectángulos de Riemann.");
+        actualizarUIRiemann(false);
+        const { a, b } = estadoActual;
+        actualizarBannerInfo(
+            `Intervalo actual <strong>[${a}, ${Number(b.toFixed(2))}]</strong> · Pista oculta. Resuelve los pasos o vuelve a activar Riemann.`,
+            "info"
+        );
         return;
     }
 
     pistaActiva = true;
     const { fn, a, b, esImpropia } = estadoActual;
-    const bbox = board.getBoundingBox();
 
     board.suspendUpdate();
 
-    const xIni = bbox[0] + (bbox[2] - bbox[0]) * 0.06;
-    const xFin = bbox[0] + (bbox[2] - bbox[0]) * 0.40;
-    const yPos = bbox[1] - (bbox[1] - bbox[3]) * 0.10;
-
-    const sliderN = board.create("slider", [
-        [xIni, yPos],
-        [xFin, yPos],
-        [1, 6, 40]
-    ], {
-        name: "n",
-        snapWidth: 1,
-        precision: 0,
-        strokeColor: "#0f172a",
-        fillColor: "#f59e0b",
-        label: { fontSize: 13, strokeColor: "#0f172a" }
-    });
-
-    const sumaRiemann = board.create("riemannsum", [
+    sumaRiemannActual = board.create("riemannsum", [
         fn,
-        () => sliderN.Value(),
+        () => nRectangulos,
         "middle",
         a,
         b
     ], {
-        fillColor: "#f59e0b",
-        fillOpacity: 0.35,
-        strokeColor: "#d97706",
-        strokeWidth: 1
+        fillColor: "#4968FC",
+        fillOpacity: 0.24,
+        strokeColor: "#284BE0",
+        strokeWidth: 1.2
     });
 
-    const textoRiemann = board.create("text", [
-        xIni,
-        yPos - (bbox[1] - bbox[3]) * 0.08,
-        () => `Aproximación Riemann (n = ${sliderN.Value()}): ${sumaRiemann.Value().toFixed(2)}`
-    ], {
-        fontSize: 13,
-        strokeColor: "#92400e",
-        fixed: true
-    });
-
-    objetosDinamicos.push(sliderN, sumaRiemann, textoRiemann);
+    objetosDinamicos.push(sumaRiemannActual);
     board.unsuspendUpdate();
+
+    actualizarUIRiemann(true);
+    actualizarLecturaRiemann();
 
     actualizarBannerInfo(
         esImpropia
-            ? `Pista activa: Mueve el slider n. En [${a}, ${b}] suma ≈ ${sumaRiemann.Value().toFixed(2)}, pero hacia +∞ diverge a ∞.`
-            : "Pista activa: Mueve el deslizador 'n' en la gráfica para ver cómo los rectángulos de Riemann aproximan el área bajo la curva.",
-        "#b45309"
+            ? `Pista activa: mueve el deslizador <strong>n</strong>. En [${a}, ${b}] suma ≈ ${sumaRiemannActual.Value().toFixed(2)}, pero hacia +∞ diverge.`
+            : `Intervalo actual <strong>[${a}, ${Number(b.toFixed(2))}]</strong> · Pista activa: mueve el deslizador <strong>n</strong> para observar cómo los rectángulos aproximan el área bajo la curva.`,
+        "info"
     );
 }
 
 /**
- * Sombrea el área de la integral definida sin solapar etiquetas en los ejes.
+ * Sombrea el área de la integral definida al validar el último paso.
  */
 export function mostrarRespuesta(appOEjercicio, respuestaEstudiante, resultadoObj) {
     if (!board) return;
     limpiarObjetosDinamicos();
     pistaActiva = false;
+    actualizarUIRiemann(false);
 
     const { fn, a, b, valorReal, esImpropia } = estadoActual;
     const aprobado = resultadoObj?.ok ?? resultadoObj?.aprobado ?? false;
-    const colorArea = aprobado ? "#28a745" : "#dc3545";
+    const colorArea = aprobado ? "#15803D" : "#BA1A1A";
 
     board.suspendUpdate();
 
     const curvaOculta = board.create("functiongraph", [fn], { visible: false });
     const integralSombreada = board.create("integral", [[a, b], curvaOculta], {
         color: colorArea,
-        fillOpacity: 0.35,
+        fillOpacity: 0.30,
         withLabel: false,
         fixed: true,
         curveLeft: { visible: true, size: 3, strokeColor: colorArea, fillColor: colorArea, withLabel: false, fixed: true },
@@ -441,9 +435,9 @@ export function mostrarRespuesta(appOEjercicio, respuestaEstudiante, resultadoOb
             [b, alturaMediaEst],
             [a, alturaMediaEst]
         ], {
-            fillColor: "#6366f1",
+            fillColor: "#4968FC",
             fillOpacity: 0.22,
-            borders: { strokeColor: "#4f46e5", dash: 2, strokeWidth: 2 },
+            borders: { strokeColor: "#284BE0", dash: 2, strokeWidth: 2 },
             vertices: { visible: false },
             withLabel: false
         });
@@ -455,13 +449,13 @@ export function mostrarRespuesta(appOEjercicio, respuestaEstudiante, resultadoOb
     if (aprobado) {
         const textoValor = esImpropia ? "∞" : Number(valorReal.toFixed(2));
         actualizarBannerInfo(
-            `¡Correcto! El área sombreada en verde en [${a}, ${Number(b.toFixed(2))}] representa la integral definida con valor exacto = ${textoValor}.`,
-            "#15803d"
+            `¡Correcto! El área sombreada en verde en <strong>[${a}, ${Number(b.toFixed(2))}]</strong> corresponde a la integral definida con valor exacto = <strong>${textoValor}</strong>.`,
+            "success"
         );
     } else {
         actualizarBannerInfo(
-            `Respuesta incorrecta en este paso. Se sombrea en rojo el área en [${a}, ${Number(b.toFixed(2))}] para que verifiques tu cálculo.`,
-            "#b91c1c"
+            `Respuesta incorrecta en el paso final. Se sombrea en rojo el área real en <strong>[${a}, ${Number(b.toFixed(2))}]</strong> para que compares tu cálculo.`,
+            "error"
         );
     }
 }
