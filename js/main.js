@@ -30,6 +30,129 @@ const estadoNiveles = new Map();
 
 let nivelActual = 1;
 
+function obtenerIdsPlaceholders(latex) {
+    const matches = [...String(latex || "").matchAll(/\\placeholder\[([^\]]+)\]/g)];
+    return matches.map((m) => m[1].trim());
+}
+
+/**
+ * Extrae únicamente el texto fijo que está FUERA de \placeholder[id]{...},
+ * conservando límites de integración, letras fijas, signos y comandos.
+ */
+function obtenerTextoFijoFueraDePlaceholders(latex) {
+    const texto = String(latex || "");
+    const etiqueta = "\\placeholder[";
+    const partes = [];
+    let pos = 0;
+
+    while (pos < texto.length) {
+        const inicio = texto.indexOf(etiqueta, pos);
+        if (inicio === -1) {
+            partes.push(texto.slice(pos));
+            break;
+        }
+
+        partes.push(texto.slice(pos, inicio));
+
+        const finId = texto.indexOf("]", inicio + etiqueta.length);
+        if (finId === -1) {
+            partes.push(texto.slice(inicio));
+            break;
+        }
+
+        const llaveAbre = texto.indexOf("{", finId);
+        if (llaveAbre === -1) {
+            partes.push(texto.slice(inicio));
+            break;
+        }
+
+        let profundidad = 0;
+        let llaveCierra = -1;
+        for (let i = llaveAbre; i < texto.length; i++) {
+            if (texto[i] === "{") profundidad++;
+            else if (texto[i] === "}") {
+                profundidad--;
+                if (profundidad === 0) {
+                    llaveCierra = i;
+                    break;
+                }
+            }
+        }
+
+        if (llaveCierra === -1) {
+            partes.push(texto.slice(inicio));
+            break;
+        }
+
+        pos = llaveCierra + 1;
+    }
+
+    return partes
+        .join("")
+        .replace(/\\left/g, "")
+        .replace(/\\right/g, "")
+        .replace(/\\mathrm\{([^}]+)\}/g, "$1")
+        .replace(/\\mathit\{([^}]+)\}/g, "$1")
+        .replace(/\s+/g, "");
+}
+
+function contarCaracteresFijos(textoFijo) {
+    const mapa = new Map();
+    for (const ch of textoFijo) {
+        if (ch === "{" || ch === "}" || ch === "^" || ch === "_") continue;
+        mapa.set(ch, (mapa.get(ch) || 0) + 1);
+    }
+    return mapa;
+}
+
+function protegerPlaceholders(mfe, latexOriginal) {
+    const idsEsperados = obtenerIdsPlaceholders(latexOriginal);
+    if (idsEsperados.length === 0) {
+        mfe.readOnly = true;
+        return;
+    }
+
+    mfe.readOnly = false;
+    let ultimoLatexValido = mfe.value;
+    const textoFijoInicial = obtenerTextoFijoFueraDePlaceholders(mfe.value);
+    const conteoInicial = contarCaracteresFijos(textoFijoInicial);
+
+    const esEdicionValida = (latexActual) => {
+        const idsActuales = obtenerIdsPlaceholders(latexActual);
+        const mismosIds =
+            idsActuales.length === idsEsperados.length &&
+            idsEsperados.every((id, idx) => idsActuales[idx] === id);
+
+        if (!mismosIds) return false;
+
+        const textoFijoActual = obtenerTextoFijoFueraDePlaceholders(latexActual);
+        const conteoActual = contarCaracteresFijos(textoFijoActual);
+
+        for (const [ch, cantInicial] of conteoInicial.entries()) {
+            const cantActual = conteoActual.get(ch) || 0;
+            if (cantActual < cantInicial) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
+    const revisar = () => {
+        const actual = mfe.value;
+        if (!esEdicionValida(actual)) {
+            if (mfe.value !== ultimoLatexValido) {
+                mfe.value = ultimoLatexValido;
+            }
+        } else {
+            ultimoLatexValido = actual;
+        }
+    };
+
+    mfe.addEventListener("input", revisar);
+    mfe.addEventListener("change", revisar);
+}
+
 function obtenerEstadoNivel(nivel, totalPasosValidables = 0) {
     if (!estadoNiveles.has(nivel)) {
         estadoNiveles.set(nivel, {
@@ -75,7 +198,6 @@ function actualizarIndicadoresProgreso(nivel = nivelActual) {
     const estadoActivo = obtenerEstadoNivel(nivel);
     const porcentajeActivo = calcularPorcentaje(nivel);
 
-    // Actualizar los 3 niveles en header desktop, móvil y sidebar
     [1, 2, 3].forEach((n) => {
         const pct = calcularPorcentaje(n);
         const esActivo = n === nivel;
@@ -107,13 +229,11 @@ function actualizarIndicadoresProgreso(nivel = nivelActual) {
         if (sidebarBar) sidebarBar.style.width = `${pct}%`;
     });
 
-    // Badge en el encabezado de la columna izquierda
     const badgePasos = document.getElementById("badge-pasos-aprobados");
     if (badgePasos) {
         badgePasos.textContent = `Resolución paso a paso · ${estadoActivo.aprobados.size} / ${estadoActivo.total} aprobados`;
     }
 
-    // Popover del usuario
     const popoverNivel = document.getElementById("popover-nivel");
     const popoverAvance = document.getElementById("popover-avance");
     const popoverBar = document.getElementById("popover-bar-fill");
@@ -124,7 +244,6 @@ function actualizarIndicadoresProgreso(nivel = nivelActual) {
     if (popoverBar) popoverBar.style.width = `${porcentajeActivo}%`;
     if (popoverPasos) popoverPasos.textContent = `${estadoActivo.aprobados.size} / ${estadoActivo.total}`;
 
-    // Banner de nivel completado
     const bannerCompletado = document.getElementById("nivel-completado-banner");
     const completionSub = document.getElementById("completion-sub");
     const btnSiguienteTexto = document.getElementById("btn-siguiente-texto");
@@ -132,6 +251,9 @@ function actualizarIndicadoresProgreso(nivel = nivelActual) {
 
     if (bannerCompletado) {
         bannerCompletado.hidden = !completado;
+    }
+    if (completado && window.mathVirtualKeyboard) {
+        window.mathVirtualKeyboard.hide();
     }
     if (completionSub) {
         completionSub.textContent = `Todos los pasos de ${NOMBRES_NIVEL[nivel] || `Nivel ${nivel}`} han sido validados correctamente.`;
@@ -165,13 +287,13 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
     }
 
     casoEstudio.innerHTML = "";
+    casoEstudio.style.paddingBottom = "220px";
     enunciadoFormula.innerHTML = "";
 
     const totalCasos = mathIntegral.casos.length;
     const pasosValidables = (mathIntegral.guia || []).filter((item) => Boolean(item?.boton)).length;
     const estado = obtenerEstadoNivel(nivel, pasosValidables);
 
-    // Paso 0: Enunciado principal de solo lectura
     const mfeEnunciado = new MathfieldElement();
     mfeEnunciado.value = mathIntegral.casos[0];
     mfeEnunciado.readOnly = true;
@@ -181,7 +303,6 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
         enunciadoDesc.textContent = mathIntegral.guia?.[0]?.text || "Evalúa la integral definida paso a paso.";
     }
 
-    // Pasos 1..N: Tarjetas interactivas
     const tarjetasCreadas = [];
 
     mathIntegral.casos.forEach((element, y) => {
@@ -189,8 +310,8 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
 
         const mfe = new MathfieldElement();
         mfe.value = element;
-        mfe.readOnly = false;
         mfe.mathVirtualKeyboardPolicy = "auto";
+        protegerPlaceholders(mfe, element);
 
         const clonedFormulario = formulario.content.cloneNode(true);
         const tarjeta = clonedFormulario.querySelector(".step-card");
@@ -248,7 +369,6 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
                     estado.aprobados.add(y);
                     aplicarEstadoTarjeta(tarjeta, "approved", "Paso validado correctamente.");
 
-                    // Activar automáticamente el siguiente paso pendiente
                     const siguientePendiente = tarjetasCreadas.find(
                         (t, idx) => idx + 1 > y && t.classList.contains("is-pending")
                     );
@@ -262,6 +382,10 @@ function renderizarNivel(nivel, forzarEjercicioNuevo = false) {
                         "error",
                         "Revisa los campos de este paso e intenta validar nuevamente."
                     );
+                }
+
+                if (window.mathVirtualKeyboard) {
+                    window.mathVirtualKeyboard.hide();
                 }
 
                 actualizarIndicadoresProgreso(nivel);
@@ -336,7 +460,6 @@ function configurarHeader() {
         setProfile(abrir);
     });
 
-    // Botones de nivel en cabecera (desktop y móvil)
     document.querySelectorAll("[data-nivel-btn]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const destino = Number(btn.dataset.nivelBtn) || 1;
@@ -345,7 +468,6 @@ function configurarHeader() {
         });
     });
 
-    // Tarjetas de nivel en el sidebar
     document.querySelectorAll("[data-ir-nivel]").forEach((btn) => {
         btn.addEventListener("click", () => {
             const destino = Number(btn.dataset.irNivel) || 1;
